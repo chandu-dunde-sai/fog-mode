@@ -1,9 +1,7 @@
+
 import streamlit as st
 import streamlit.components.v1 as components
-import json
-import urllib.request
-import urllib.error
-from datetime import datetime
+from datetime import datetime, timedelta
 
 # ---------------- PAGE CONFIG ----------------
 
@@ -12,8 +10,6 @@ st.set_page_config(
     page_icon="🚆",
     layout="wide"
 )
-
-API_URL = "http://127.0.0.1:3000/analyze"
 
 # ---------------- CUSTOM CSS ----------------
 
@@ -188,84 +184,55 @@ check_button = st.button("🔍 CHECK MY CONNECTION")
 
 if check_button:
 
-    # ---------------- SEND DATA TO LAMBDA ----------------
+    # ---------------- CALCULATE JOURNEY ----------------
 
-    payload = {
-        "first_train": first_train,
-        "connecting_train": connecting_train,
-        "starting_station": starting_station,
-        "final_destination": final_destination,
-        "scheduled_arrival": arrival_time.strftime("%H:%M"),
-        "connecting_departure": departure_time.strftime("%H:%M"),
-        "delay": delay,
-        "minimum_transfer": minimum_transfer
-    }
+    today = datetime.today().date()
 
-    try:
-        request = urllib.request.Request(
-            API_URL,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST"
-        )
+    scheduled_arrival = datetime.combine(
+        today, arrival_time
+    )
 
-        with st.spinner("Analyzing your journey using AWS Lambda..."):
-            with urllib.request.urlopen(request, timeout=30) as response:
-                api_response = json.loads(
-                    response.read().decode("utf-8")
-                )
+    expected_arrival_time = (
+        scheduled_arrival + timedelta(minutes=delay)
+    )
 
-        # API Gateway wraps Lambda response inside body
-        result = api_response
+    connecting_departure = datetime.combine(
+        today, departure_time
+    )
 
-        if isinstance(api_response.get("body"), str):
-            result = json.loads(api_response["body"])
+    # Handle overnight connections
+    if connecting_departure <= scheduled_arrival:
+        connecting_departure += timedelta(days=1)
 
-        if api_response.get("statusCode", 200) != 200:
-            st.error(result.get("error", "Backend analysis failed."))
-            st.stop()
+    available_time = int(
+        (
+            connecting_departure - expected_arrival_time
+        ).total_seconds() / 60
+    )
 
-        if not result.get("success", False):
-            st.error(result.get("error", "Journey analysis failed."))
-            st.stop()
+    expected_arrival = expected_arrival_time.strftime(
+        "%I:%M %p"
+    )
 
-    except urllib.error.HTTPError as error:
-        st.error(f"API HTTP Error: {error.code}")
-        st.stop()
+    # ---------------- CONNECTION STATUS ----------------
 
-    except urllib.error.URLError:
-        st.error(
-            "Cannot connect to the Lambda backend. "
-            "Make sure SAM local API is running."
-        )
-        st.stop()
-
-    except (ValueError, KeyError, TypeError) as error:
-        st.error(f"Invalid backend response: {error}")
-        st.stop()
-
-    except Exception as error:
-        st.error(f"Something went wrong: {error}")
-        st.stop()
-
-    # ---------------- GET LAMBDA RESULTS ----------------
-
-    expected_arrival = result["expected_arrival"]
-    available_time = result["available_connection_minutes"]
-    connection_status = result["connection_status"]
-    message = result["message"]
-
-    if connection_status == "MISSED":
+    if available_time < 0:
+        connection_status = "MISSED"
         status = "🚨 MISSED CONNECTION"
         color = "#ef4444"
+        message = "Your connecting train has already departed."
 
-    elif connection_status == "AT RISK":
+    elif available_time < minimum_transfer:
+        connection_status = "AT RISK"
         status = "⚠️ AT RISK"
         color = "#f59e0b"
+        message = "You may miss your connecting train."
 
     else:
+        connection_status = "SAFE"
         status = "✅ SAFE"
         color = "#22c55e"
+        message = "You have enough time to make your connection."
 
     # ---------------- RESULTS ----------------
 
@@ -333,7 +300,7 @@ if check_button:
         st.write(f"**Final Destination:** {final_destination}")
         st.write(f"**Minimum Transfer:** {minimum_transfer} min")
 
-    st.success("Journey analysis completed by FOG MODE Lambda backend.")
+    st.success("Journey analysis completed successfully by FOG MODE.")
 
     # ---------------- AUTOMATIC SCROLL ----------------
 
