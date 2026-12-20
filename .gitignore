@@ -1,0 +1,6 @@
+venv/
+.venv/
+__pycache__/
+.aws-sam/
+*.pyc
+.streamlit/secrets.toml

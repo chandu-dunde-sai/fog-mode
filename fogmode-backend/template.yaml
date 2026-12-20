@@ -1,0 +1,33 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: FOG MODE - Smart Train Connection Alert System
+
+Globals:
+  Function:
+    Timeout: 10
+    MemorySize: 128
+
+Resources:
+  HelloWorldFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello_world/
+      Handler: app.lambda_handler
+      Runtime: python3.12
+      Architectures:
+        - x86_64
+      Events:
+        AnalyzeJourney:
+          Type: Api
+          Properties:
+            Path: /analyze
+            Method: post
+
+Outputs:
+  FogModeApi:
+    Description: Local API endpoint for journey analysis
+    Value: /analyze
+
+  FogModeFunction:
+    Description: FOG MODE Lambda Function
+    Value: !GetAtt HelloWorldFunction.Arn

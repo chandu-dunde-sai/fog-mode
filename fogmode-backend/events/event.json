@@ -1,0 +1,11 @@
+
+{
+  "first_train": "12727",
+  "connecting_train": "12805",
+  "starting_station": "Hyderabad",
+  "final_destination": "Visakhapatnam",
+  "scheduled_arrival": "10:30",
+  "connecting_departure": "11:15",
+  "delay": 30,
+  "minimum_transfer": 30
+}
